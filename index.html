@@ -74,7 +74,7 @@ const nama=id=>(D.Ekstrakurikuler.find(e=>e.ID===id)||{}).Nama||(id==='ALL'?'Sem
 $('fLogin').onsubmit=async e=>{e.preventDefault();$('pesan').textContent='Memeriksa...';
  try{const r=await panggil('login',$('user').value.trim(),$('sandi').value);
   if(!r.token){$('pesan').textContent=r.pesan;return}
-  token=r.token;D=await panggil('muat',token);$('masuk').hidden=true;$('app').hidden=false;tampil('Dashboard')
+  token=r.token;D=r.data||await panggil('muat',token);$('masuk').hidden=true;$('app').hidden=false;tampil('Dashboard')
  }catch(x){$('pesan').textContent=x.message}};
 $('out').onclick=()=>{panggil('keluar',token);D=token=null;$('app').hidden=true;$('masuk').hidden=false;$('sandi').value=$('pesan').textContent=''};
 function tampil(m){
@@ -87,9 +87,9 @@ function tampil(m){
  else if(m==='Absensi')absensi();
  else{daftar(m);if(m==='Program')alatProgram();if(m==='Peserta')alatPeserta()}}
 $('nav').onclick=e=>{if(e.target.dataset.m)tampil(e.target.dataset.m)};
-const KOLOM={Program:['Pertemuan','Tanggal','Kegiatan','Waktu','ID_Ekstra'],Ekstrakurikuler:['Nama','Keterangan'],Pembina:['Nama','Username','ID_Ekstra'],Peserta:['Nama','TmpLahir','Lahir','JK','Alamat','Kelas','ID_Ekstra'],Jurnal:['Tanggal','Pertemuan','Kegiatan','Hadir','ID_Ekstra']};
-const ISIAN={Program:['ID_Ekstra','Pertemuan','Tanggal','Kegiatan','Waktu'],Identitas:['Nama','Tahun','Kepsek','NIP','Tempat'],Ekstrakurikuler:['Nama','Keterangan'],Pembina:['Nama','NIP','Username','Password','ID_Ekstra'],Peserta:['Nama','TmpLahir','Lahir','JK','Alamat','Kelas','ID_Ekstra'],Jurnal:['ID_Ekstra','Pertemuan','Tanggal','Kegiatan','Rincian','Kendala','Foto1','Foto2']};
-const label=k=>({ID_Ekstra:'Ekstrakurikuler',TmpLahir:'Tempat Lahir',Lahir:'Tanggal Lahir',JK:'Jenis Kelamin (L/P)'})[k]||k;
+const KOLOM={Program:['Pertemuan','Tanggal','Kegiatan','Waktu','ID_Ekstra'],Ekstrakurikuler:['Nama','Keterangan'],Pembina:['Nama','Username','ID_Ekstra'],Peserta:['Nama','TmpLahir','Lahir','JK','Alamat','Kelas','Kelompok','ID_Ekstra'],Jurnal:['Tanggal','Pertemuan','Kegiatan','Hadir','ID_Ekstra']};
+const ISIAN={Program:['ID_Ekstra','Pertemuan','Tanggal','Kegiatan','Waktu'],Identitas:['Nama','Tahun','Kepsek','NIP','Tempat'],Ekstrakurikuler:['Nama','Keterangan'],Pembina:['Nama','NIP','Username','Password','ID_Ekstra'],Peserta:['Nama','TmpLahir','Lahir','JK','Alamat','Kelas','Kelompok','ID_Ekstra'],Jurnal:['ID_Ekstra','Pertemuan','Tanggal','Kegiatan','Rincian','Kendala','Foto1','Foto2']};
+const label=k=>({ID_Ekstra:'Ekstrakurikuler',TmpLahir:'Tempat Lahir',Lahir:'Tanggal Lahir',JK:'Jenis Kelamin (L/P)',Kelompok:'Kelompok (A/B)',Foto1:'Foto 1',Foto2:'Foto 2'})[k]||k;
 function daftar(n){
  if(n==='Program')D.Program.sort((a,b)=>a.ID_Ekstra.localeCompare(b.ID_Ekstra)||a.Tanggal.localeCompare(b.Tanggal));
  $('isi').innerHTML=`<div class="kartu"><button id="baru">Tambah ${n}</button><br><br><table><tr>${KOLOM[n].map(k=>`<th>${label(k)}</th>`).join('')}<th>Aksi</th></tr>${D[n].map(r=>`<tr>${KOLOM[n].map(k=>`<td>${esc(k==='ID_Ekstra'?nama(r[k]):k==='Tanggal'?hari(r[k]):k==='Lahir'?dmy(r[k]):r[k])}</td>`).join('')}<td><button data-e="${esc(r.ID)}">Edit</button> <button data-h="${esc(r.ID)}">Hapus</button></td></tr>`).join('')}</table></div>`;
@@ -103,18 +103,20 @@ function form(n,r){
  $('isi').innerHTML=`<form class="kartu" id="f"><h3>${n}</h3>${ISIAN[n].map(k=>{
   let h;
   if(k==='ID_Ekstra')h=`<select name="${k}">${[...(n==='Pembina'?[{ID:'ALL',Nama:'Semua (Admin)'}]:[]),...D.Ekstrakurikuler].map(e=>`<option value="${esc(e.ID)}" ${e.ID===r[k]?'selected':''}>${esc(e.Nama)}</option>`).join('')}</select>`;
-  else if(k==='JK')h=`<select name="JK">${['','L','P'].map(v=>`<option ${v===(r.JK||'')?'selected':''}>${v}</option>`).join('')}</select>`;
+  else if(k==='JK'||k==='Kelompok')h=`<select name="${k}">${(k==='JK'?['','L','P']:['','A','B']).map(v=>`<option ${v===(r[k]||'')?'selected':''}>${v}</option>`).join('')}</select>`;
+  else if(k.startsWith('Foto'))h=(r[k]?`<div><img class="foto" data-fid="${esc(r[k].split('/d/')[1])}" alt="Memuat foto..."><br><label><input type="checkbox" name="${k}_hapus" style="width:auto;min-height:0"> Hapus foto ini</label></div>`:'')+`<input name="${k}" type="file" accept="image/*">`;
   else{const t=k.startsWith('Foto')?'file':k==='Tanggal'||k==='Lahir'?'date':k==='Password'?'password':/Hadir|Pertemuan/.test(k)?'number':'text';
    h=`<input name="${k}" type="${t}" ${t==='file'?'accept="image/*"':`value="${esc(r[k])}"`} ${k==='Waktu'?'placeholder="12.00-13.30"':''} ${/^(Nama|Username|Tanggal|Kegiatan|Pertemuan)$/.test(k)?'required':''}>`}
   return `<label>${label(k)}${h}</label>`}).join('')}<button>Simpan</button> <button type="button" id="batal">Batal</button><p id="info" role="alert"></p></form>`;
  $('batal').onclick=()=>tampil(menu);
+ $('isi').querySelectorAll('img[data-fid]').forEach(async i=>{try{i.src=await panggil('ambilFoto',token,i.dataset.fid);i.alt='Foto'}catch(x){i.alt='Foto gagal dimuat'}});
  $('f').onsubmit=async e=>{e.preventDefault();const f=e.target,o={ID:r.ID||''},tb=f.querySelector('button');tb.disabled=true;$('info').textContent='Menyimpan...';
-  try{for(const k of ISIAN[n]){const el=f.elements[k];o[k]=el.type==='file'?(el.files[0]?await kecilkan(el.files[0]):''):el.value}
+  try{for(const k of ISIAN[n]){const el=f.elements[k];o[k]=el.type==='file'?(el.files[0]?await kecilkan(el.files[0]):(f.elements[k+'_hapus']&&f.elements[k+'_hapus'].checked?'HAPUS':'')):el.value}
    D=await panggil('simpan',token,n,o);tampil(menu)}catch(x){$('info').textContent=x.message;tb.disabled=false}}}
 const tgl=t=>t?new Date(t+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
 function absensi(){
  const data=[...D.Absensi].sort((a,b)=>b.Tanggal.localeCompare(a.Tanggal));
- $('isi').innerHTML=`<div class="kartu"><button id="baru">Isi Absensi Baru</button><p id="info" role="alert"></p><table><tr><th>Tanggal</th><th>Ekstrakurikuler</th><th>Pertemuan</th><th>Materi</th><th>Aksi</th></tr>${data.map(a=>`<tr><td>${esc(tgl(a.Tanggal))}</td><td>${esc(nama(a.ID_Ekstra))}</td><td>${esc(a.Pertemuan)}</td><td>${esc(a.Materi)}</td><td><button data-a="edit" data-id="${esc(a.ID)}">Edit</button> <button data-a="cetak" data-id="${esc(a.ID)}">Cetak</button> <button data-a="hapus" data-id="${esc(a.ID)}">Hapus</button></td></tr>`).join('')}</table></div>`;
+ $('isi').innerHTML=`<div class="kartu"><button id="baru">Isi Absensi Baru</button><p id="info" role="alert"></p><table><tr><th>Tanggal</th><th>Ekstrakurikuler</th><th>Pertemuan</th><th>Materi</th><th>Aksi</th></tr>${data.map(a=>`<tr><td>${esc(tgl(a.Tanggal))}</td><td>${esc(nama(a.ID_Ekstra))}</td><td>${esc(a.Pertemuan)}${a.Kelompok?' (Kelompok '+esc(a.Kelompok)+')':''}</td><td>${esc(a.Materi)}</td><td><button data-a="edit" data-id="${esc(a.ID)}">Edit</button> <button data-a="cetak" data-id="${esc(a.ID)}">Cetak</button> <button data-a="hapus" data-id="${esc(a.ID)}">Hapus</button></td></tr>`).join('')}</table></div>`;
  $('baru').onclick=()=>formAbsensi({},[]);
  $('isi').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
   const a=D.Absensi.find(x=>x.ID===b.dataset.id);
@@ -130,31 +132,56 @@ function papan(c,lama){
  if(lama){const i=new Image();i.onload=()=>g.drawImage(i,0,0);i.src=lama;c.dataset.isi='1'}
  const titik=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
  c.onpointerdown=e=>{gambar=true;c.setPointerCapture(e.pointerId);g.beginPath();g.moveTo(...titik(e))};
- c.onpointermove=e=>{if(gambar){g.lineTo(...titik(e));g.stroke();c.dataset.isi='1'}};
+ c.onpointermove=e=>{if(gambar){g.lineTo(...titik(e));g.stroke();c.dataset.isi='1';c.dataset.ubah='1'}};
  c.onpointerup=c.onpointercancel=()=>gambar=false}
 function formAbsensi(a,detail){
- const hari=a.Tanggal||new Date().toLocaleDateString('sv');
- $('isi').innerHTML=`<form class="kartu" id="fa"><h3>Absensi Peserta</h3><label>Ekstrakurikuler<select id="ae">${D.Ekstrakurikuler.map(e=>`<option value="${esc(e.ID)}" ${e.ID===a.ID_Ekstra?'selected':''}>${esc(e.Nama)}</option>`).join('')}</select></label><label>Pertemuan ke<input id="ap" type="number" min="1" value="${esc(a.Pertemuan||1)}" required></label><label>Hari/Tanggal<input id="at" type="date" value="${esc(hari)}" required></label><label>Semester<input id="as" value="${esc(a.Semester||(+hari.slice(5,7)>6?'1 (Ganjil)':'2 (Genap)'))}"></label><label>Materi<input id="am" value="${esc(a.Materi)}"></label><table><tr><th>No</th><th>Nama / Kelas</th><th>Status</th><th>Tanda Tangan</th></tr><tbody id="ab"></tbody></table><br><button id="as2">Simpan</button> <button type="button" id="batal">Batal</button><p id="info" role="alert"></p></form>`;
- let siswa;
- const isi=lama=>{
-  siswa=lama.length?lama:D.Peserta.filter(p=>p.ID_Ekstra===$('ae').value).sort((x,y)=>x.Kelas.localeCompare(y.Kelas));
-  $('ab').innerHTML=siswa.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.Nama)}<br>Kelas ${esc(p.Kelas)}</td><td><select>${['Hadir','Izin','Sakit','Alpa'].map(v=>`<option ${v===p.Status?'selected':''}>${v}</option>`).join('')}</select></td><td><canvas width="240" height="90"></canvas><button type="button">Ulangi</button></td></tr>`).join('')||'<tr><td colspan="4">Belum ada peserta pada ekstrakurikuler ini.</td></tr>';
-  $('ab').querySelectorAll('canvas').forEach((c,i)=>{papan(c,siswa[i].TTD);c.nextElementSibling.onclick=()=>{c.getContext('2d').clearRect(0,0,240,90);delete c.dataset.isi}})};
- isi(detail);
- $('ae').disabled=!!a.ID;$('ae').onchange=()=>isi([]);
+ const h0=a.Tanggal||new Date().toLocaleDateString('sv');
+ $('isi').innerHTML=`<form class="kartu" id="fa"><h3>Absensi Peserta</h3><label>Ekstrakurikuler<select id="ae">${D.Ekstrakurikuler.map(e=>`<option value="${esc(e.ID)}" ${e.ID===a.ID_Ekstra?'selected':''}>${esc(e.Nama)}</option>`).join('')}</select></label><label>Kelompok Peserta<select id="ak">${[['','Semua peserta'],['A','Kelompok A'],['B','Kelompok B']].map(([v,t])=>`<option value="${v}" ${v===(a.Kelompok||'')?'selected':''}>${t}</option>`).join('')}</select></label><label>Pertemuan ke<input id="ap" type="number" min="1" value="${esc(a.Pertemuan||1)}" required></label><label>Hari/Tanggal<input id="at" type="date" value="${esc(h0)}" required></label><label>Semester<input id="as" value="${esc(a.Semester||(+h0.slice(5,7)>6?'1 (Ganjil)':'2 (Genap)'))}"></label><label>Materi<input id="am" value="${esc(a.Materi)}"></label><button type="button" id="sinkron">Sinkronkan Peserta &amp; Program</button><p id="sm2" role="status"></p><table><tr><th>No</th><th>Nama / Kelas</th><th>Status</th><th>Tanda Tangan</th></tr><tbody id="ab"></tbody></table><br><button id="as2">Simpan</button> <button type="button" id="batal">Batal</button><p id="info" role="alert"></p></form>`;
+ let baris=[];
+ const dariPeserta=()=>D.Peserta.filter(p=>p.ID_Ekstra===$('ae').value&&(!$('ak').value||p.Kelompok===$('ak').value)).sort((x,y)=>x.Kelas.localeCompare(y.Kelas)).map(p=>({ID_Peserta:p.ID,Nama:p.Nama,Kelas:p.Kelas,Status:'Hadir',TTD:''}));
+ const keadaan=()=>[...$('ab').querySelectorAll('tr[data-i]')].map(tr=>{const c=tr.querySelector('canvas'),b=baris[+tr.dataset.i];
+  return{...b,Status:tr.querySelector('select').value,TTD:c.dataset.ubah?(c.dataset.isi?c.toDataURL('image/png'):''):b.TTD}});
+ const gabung=(lama,baru,yatim)=>{
+  const sisa=[...lama];
+  const hasil=baru.map(n=>{
+   let i=sisa.findIndex(l=>l.ID_Peserta&&l.ID_Peserta===n.ID_Peserta);
+   if(i<0)i=sisa.findIndex(l=>!l.ID_Peserta&&l.Nama.trim().toLowerCase()===n.Nama.trim().toLowerCase()&&l.Kelas===n.Kelas);
+   if(i<0)return n;
+   const[l]=sisa.splice(i,1);return{...n,Status:l.Status,TTD:l.TTD}});
+  return hasil.concat(yatim?sisa.filter(l=>l.TTD).map(l=>({...l,yatim:true})):[])};
+ const tampilkan=daftar=>{
+  baris=daftar;
+  $('ab').innerHTML=baris.map((p,i)=>`<tr data-i="${i}"><td>${i+1}</td><td>${esc(p.Nama)}<br>Kelas ${esc(p.Kelas)}${p.yatim?'<br><small>(tidak ada di data peserta) <button type="button" class="buang">Buang</button></small>':''}</td><td><select>${['Hadir','Izin','Sakit','Alpa'].map(v=>`<option ${v===p.Status?'selected':''}>${v}</option>`).join('')}</select></td><td><canvas width="240" height="90"></canvas><button type="button" class="ulang">Ulangi</button></td></tr>`).join('')||'<tr><td colspan="4">Belum ada peserta pada pilihan ini.</td></tr>';
+  $('ab').querySelectorAll('tr[data-i]').forEach(tr=>{const c=tr.querySelector('canvas');papan(c,baris[+tr.dataset.i].TTD);
+   tr.querySelector('.ulang').onclick=()=>{c.getContext('2d').clearRect(0,0,240,90);c.dataset.ubah='1';delete c.dataset.isi};
+   const bu=tr.querySelector('.buang');if(bu)bu.onclick=()=>tr.remove()})};
+ tampilkan(detail.length?detail:dariPeserta());
+ $('ae').disabled=!!a.ID;
+ $('ae').onchange=()=>tampilkan(dariPeserta());
+ $('ak').onchange=()=>tampilkan(gabung(keadaan(),dariPeserta(),false));
+ $('sinkron').onclick=async()=>{
+  const tb=$('sinkron');tb.disabled=true;$('sm2').textContent='Menyinkronkan...';
+  try{
+   D=await panggil('muat',token);
+   const idp=a.ID&&a.ID.startsWith('A-')?a.ID.slice(2):null;
+   const pr=idp?D.Program.find(x=>x.ID===idp):D.Program.find(x=>x.ID_Ekstra===$('ae').value&&x.Pertemuan===$('ap').value&&x.Tanggal===$('at').value);
+   if(pr){$('ap').value=pr.Pertemuan;$('at').value=pr.Tanggal;$('am').value=pr.Kegiatan;$('as').value=+pr.Tanggal.slice(5,7)>6?'1 (Ganjil)':'2 (Genap)'}
+   const ada=keadaan();tampilkan(gabung(ada,dariPeserta(),true));
+   $('sm2').textContent='Selesai. '+(pr?'Data program dan peserta sudah diperbarui.':'Data peserta diperbarui (program untuk pertemuan ini tidak ditemukan).')+' Tanda tangan yang sudah ada tetap tersimpan. Klik Simpan untuk menyimpan.';
+  }catch(x){$('sm2').textContent=x.message}
+  tb.disabled=false};
  $('batal').onclick=()=>tampil('Absensi');
  $('fa').onsubmit=async e=>{e.preventDefault();
-  if(!siswa.length){$('info').textContent='Tambahkan data peserta dulu.';return}
-  const kepala={ID:a.ID||'',ID_Ekstra:$('ae').value,Pertemuan:$('ap').value,Tanggal:$('at').value,Semester:$('as').value,Materi:$('am').value};
-  const daftar=[...$('ab').rows].map((tr,i)=>{const c=tr.querySelector('canvas'),st=tr.querySelector('select').value;
-   return{Nama:siswa[i].Nama,Kelas:siswa[i].Kelas,Status:st,TTD:st==='Hadir'&&c.dataset.isi?c.toDataURL('image/png'):''}});
+  const daftar=keadaan().map(b=>({ID_Peserta:b.ID_Peserta||'',Nama:b.Nama,Kelas:b.Kelas,Status:b.Status,TTD:b.Status==='Hadir'?b.TTD:''}));
+  if(!daftar.length){$('info').textContent='Belum ada peserta pada pilihan ini.';return}
+  const kepala={ID:a.ID||'',ID_Ekstra:$('ae').value,Kelompok:$('ak').value,Pertemuan:$('ap').value,Tanggal:$('at').value,Semester:$('as').value,Materi:$('am').value};
   $('as2').disabled=true;$('info').textContent='Menyimpan...';
   try{D=await panggil('simpanAbsensi',token,kepala,daftar);tampil('Absensi')}catch(x){$('info').textContent=x.message;$('as2').disabled=false}}}
 async function cetakAbsensi(a){
  const w=window.open('','_blank');
  if(!w){$('info').textContent='Izinkan pop-up di browser, lalu klik Cetak lagi.';return}
  let r;try{r=await panggil('ambilAbsensi',token,a.ID)}catch(x){w.close();throw x}
- if(!r.length)r=D.Peserta.filter(x=>x.ID_Ekstra===a.ID_Ekstra).sort((x,y)=>x.Kelas.localeCompare(y.Kelas)).map(x=>({Nama:x.Nama,Kelas:x.Kelas,Status:'Hadir',TTD:''}));
+ if(!r.length)r=D.Peserta.filter(x=>x.ID_Ekstra===a.ID_Ekstra&&(!a.Kelompok||x.Kelompok===a.Kelompok)).sort((x,y)=>x.Kelas.localeCompare(y.Kelas)).map(x=>({Nama:x.Nama,Kelas:x.Kelas,Status:'Hadir',TTD:''}));
  const s=D.Identitas[0],p=D.Pembina.find(x=>x.ID_Ekstra===a.ID_Ekstra)||{},ex=nama(a.ID_Ekstra);
  const sel=i=>`<td rowspan="2" class="ttd">${r[i]?`<span>${i+1}</span>${r[i].TTD?`<img src="${esc(r[i].TTD)}" alt="">`:r[i].Status!=='Hadir'?esc(r[i].Status):''}`:''}</td>`;
  let baris='';
@@ -162,7 +189,7 @@ async function cetakAbsensi(a){
   baris+=`<tr><td class="c">${d.Nama?i+1:''}</td><td>${esc(d.Nama)}</td><td class="c">${esc(d.Kelas)}</td>${i%2?'':sel(i)+sel(i+1)}</tr>`}
  const tanggal=new Date(a.Tanggal+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
  const th=Math.min(7.5,170/Math.max(1,r.length+r.length%2));
- w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Daftar Hadir</title><style>@page{size:portrait;margin:15mm}@media print{body{width:auto!important}}body{font:11pt "Times New Roman",serif;margin:0;width:180mm}.satu{display:flow-root;break-inside:avoid}.satu+.satu{break-before:page}h2{font-size:16pt;margin:0;text-align:center}h4{font-size:12pt;margin:0;text-align:center}table{width:100%;border-collapse:collapse}.data td,.data th{border:1px solid #000;padding:0 6px;height:${th}mm}.c{text-align:center}.ttd{width:16%;position:relative;text-align:center;vertical-align:middle}.ttd span{position:absolute;left:3px;top:2px}.ttd img{max-width:85%;max-height:${2*th-1.5}mm}.info td:last-child{width:1%;white-space:nowrap;padding-left:12px}.info{margin:12px 0;font-weight:bold;font-size:12pt}.info td{padding:2px 0}thead{display:table-header-group}tr{break-inside:avoid}.sah{margin-top:28px;break-inside:avoid}.sah{table-layout:fixed}.sah td{vertical-align:top;text-align:left}</style></head><body><div class="satu"><h2>DAFTAR HADIR SISWA<br>EKSTRAKULIKULER ${esc(ex.toUpperCase())}<br>${esc(s.Nama.toUpperCase())}</h2><h4>TAHUN PELAJARAN ${esc(s.Tahun)}</h4><table class="info"><tr><td>Pertemuan ke- : ${esc(a.Pertemuan)}</td><td>Semester : ${esc(a.Semester)}</td></tr><tr><td>Materi : ${esc(a.Materi)}</td><td>Hari/Tanggal : ${esc(tgl(a.Tanggal))}</td></tr></table><table class="data"><thead><tr><th width="6%">NO</th><th>NAMA SISWA</th><th width="10%">KELAS</th><th colspan="2">TANDA TANGAN</th></tr></thead>${baris}</table><table class="sah"><tr><td style="width:6%"></td><td style="width:52%">Mengetahui,<br>Kepala ${esc(s.Nama)}<br><br><br><br><b>${esc(s.Kepsek||'..............................')}</b><br>NIP. ${esc(s.NIP||'-')}</td><td style="width:10%"></td><td style="width:32%">${esc(s.Tempat)}, ${tanggal}<br>Pembina ${esc(ex)}<br><br><br><br><b>${esc(p.Nama||'..............................')}</b><br>NIP. ${esc(p.NIP||'-')}</td></tr></table></div></body></html>`);
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Daftar Hadir</title><style>@page{size:portrait;margin:0}@media print{body{width:auto!important}}body{font:11pt "Times New Roman",serif;margin:0;width:210mm}.satu{display:flow-root;break-inside:avoid;padding:15mm;box-sizing:border-box}.satu+.satu{break-before:page}h2{font-size:16pt;margin:0;text-align:center}h4{font-size:12pt;margin:0;text-align:center}table{width:100%;border-collapse:collapse}.data td,.data th{border:1px solid #000;padding:0 6px;height:${th}mm}.c{text-align:center}.ttd{width:16%;position:relative;text-align:center;vertical-align:middle}.ttd span{position:absolute;left:3px;top:2px}.ttd img{max-width:85%;max-height:${2*th-1.5}mm}.info td:last-child{width:1%;white-space:nowrap;padding-left:12px}.info{margin:12px 0;font-weight:bold;font-size:12pt}.info td{padding:2px 0}thead{display:table-header-group}tr{break-inside:avoid}.sah{margin-top:28px;break-inside:avoid}.sah{table-layout:fixed}.sah td{vertical-align:top;text-align:left}</style></head><body><div class="satu"><div class="isi"><h2>DAFTAR HADIR SISWA<br>EKSTRAKULIKULER ${esc(ex.toUpperCase())}<br>${esc(s.Nama.toUpperCase())}</h2><h4>TAHUN PELAJARAN ${esc(s.Tahun)}</h4><table class="info"><tr><td>Pertemuan ke- : ${esc(a.Pertemuan)}${a.Kelompok?' &nbsp; Kelompok : '+esc(a.Kelompok):''}</td><td>Semester : ${esc(a.Semester)}</td></tr><tr><td>Materi : ${esc(a.Materi)}</td><td>Hari/Tanggal : ${esc(tgl(a.Tanggal))}</td></tr></table><table class="data"><thead><tr><th width="6%">NO</th><th>NAMA SISWA</th><th width="10%">KELAS</th><th colspan="2">TANDA TANGAN</th></tr></thead>${baris}</table><table class="sah"><tr><td style="width:6%"></td><td style="width:52%">Mengetahui,<br>Kepala ${esc(s.Nama)}<br><br><br><br><b>${esc(s.Kepsek||'..............................')}</b><br>NIP. ${esc(s.NIP||'-')}</td><td style="width:10%"></td><td style="width:32%">${esc(s.Tempat)}, ${tanggal}<br>Pembina ${esc(ex)}<br><br><br><br><b>${esc(p.Nama||'..............................')}</b><br>NIP. ${esc(p.NIP||'-')}</td></tr></table></div></div></body></html>`);
  w.document.close();
  await Promise.all([...w.document.images].map(i=>i.complete?1:new Promise(ok=>i.onload=i.onerror=ok)));
  pas(w,262);w.focus();w.print();
@@ -218,7 +245,7 @@ function cetakProgram(){
  const w=window.open('','_blank');
  if(!w)throw new Error('Izinkan pop-up di browser, lalu klik Cetak lagi.');
  const blok=b=>b.map((t,i)=>i===5?`<b>${esc(t)}</b>`:esc(t)).join('<br>');
- w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Program Ekstrakurikuler</title><style>@page{size:portrait;margin:15mm}@media print{body{width:auto!important}}body{font:11pt "Times New Roman",serif;margin:0;width:180mm}.satu{display:flow-root;break-inside:avoid}.satu+.satu{break-before:page}h3{text-align:center;margin:0 0 14px}.sem{font-weight:bold;margin:0 0 6px}table{width:100%;border-collapse:collapse;table-layout:fixed}.data td,.data th{border:1px solid #000;padding:3px 6px;vertical-align:top}.c{text-align:center}thead{display:table-header-group}tr{break-inside:avoid}.sah{margin-top:30px;break-inside:avoid}.sah td{vertical-align:top}</style></head><body>${Object.entries(kel).map(([sem,isi])=>`<div class="satu"><h3>${judul.map(esc).join('<br>')}</h3><div class="sem">Semester : ${sem}</div><table class="data"><thead><tr><th style="width:11%">Pertemuan Ke</th><th style="width:21%">Hari, Tanggal</th><th>Kegiatan</th><th style="width:13%">Waktu</th></tr></thead>${isi.map((x,i)=>`<tr><td class="c">${esc(x.Pertemuan)}</td><td>${hari(x.Tanggal)}</td><td>${esc(x.Kegiatan)}</td><td class="c">${esc(x.Waktu)}</td></tr>`).join('')}</table><table class="sah"><tr><td style="width:6%"></td><td style="width:52%">${blok(kiri)}</td><td style="width:10%"></td><td style="width:32%">${blok(kanan)}</td></tr></table></div>`).join('')}</body></html>`);
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Program Ekstrakurikuler</title><style>@page{size:portrait;margin:0}@media print{body{width:auto!important}}body{font:11pt "Times New Roman",serif;margin:0;width:210mm}.satu{display:flow-root;break-inside:avoid;padding:15mm;box-sizing:border-box}.satu+.satu{break-before:page}h3{text-align:center;margin:0 0 14px}.sem{font-weight:bold;margin:0 0 6px}table{width:100%;border-collapse:collapse;table-layout:fixed}.data td,.data th{border:1px solid #000;padding:3px 6px;vertical-align:top}.c{text-align:center}thead{display:table-header-group}tr{break-inside:avoid}.sah{margin-top:30px;break-inside:avoid}.sah td{vertical-align:top}</style></head><body>${Object.entries(kel).map(([sem,isi])=>`<div class="satu"><div class="isi"><h3>${judul.map(esc).join('<br>')}</h3><div class="sem">Semester : ${sem}</div><table class="data"><thead><tr><th style="width:11%">Pertemuan Ke</th><th style="width:21%">Hari, Tanggal</th><th>Kegiatan</th><th style="width:13%">Waktu</th></tr></thead>${isi.map((x,i)=>`<tr><td class="c">${esc(x.Pertemuan)}</td><td>${hari(x.Tanggal)}</td><td>${esc(x.Kegiatan)}</td><td class="c">${esc(x.Waktu)}</td></tr>`).join('')}</table><table class="sah"><tr><td style="width:6%"></td><td style="width:52%">${blok(kiri)}</td><td style="width:10%"></td><td style="width:32%">${blok(kanan)}</td></tr></table></div></div>`).join('')}</body></html>`);
  w.document.close();w.focus();setTimeout(()=>{pas(w,262);w.print()},300);
 }
 async function excelProgram(){
@@ -236,7 +263,7 @@ async function excelProgram(){
  kiri.forEach((t,i)=>{tulis(r+i,'B','B',t,{bold:i===5});tulis(r+i,'D','E',kanan[i],{bold:i===5})});
  await unduh(wb,'Program_'+ex.replace(/\W+/g,'_')+'.xlsx');
 }
-function pas(w,tinggi){w.document.querySelectorAll('.satu').forEach(e=>{const k=tinggi*96/25.4/e.offsetHeight;if(k<1)e.style.zoom=k})}
+function pas(w,tinggi){w.document.querySelectorAll('.isi').forEach(e=>{const k=tinggi*96/25.4/e.offsetHeight;if(k<1)e.style.zoom=k})}
 const dmy=t=>t?t.split('-').reverse().join('-'):'';
 const ttl=x=>[x.TmpLahir,dmy(x.Lahir)].filter(Boolean).join(', ');
 function alatPeserta(){
@@ -247,7 +274,7 @@ function alatPeserta(){
 }
 async function templatePeserta(){
  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Peserta');
- ws.columns=[['Nama Siswa',30],['Tempat Lahir',18],['Tanggal Lahir (dd-mm-yyyy)',28],['Jenis Kelamin (L/P)',20],['Alamat',40],['Kelas',10]].map(([header,width])=>({header,width,style:{numFmt:'@'}}));
+ ws.columns=[['Nama Siswa',30],['Tempat Lahir',18],['Tanggal Lahir (dd-mm-yyyy)',28],['Jenis Kelamin (L/P)',20],['Alamat',40],['Kelas',10],['Kelompok (A/B)',16]].map(([header,width])=>({header,width,style:{numFmt:'@'}}));
  ws.getRow(1).font={bold:true};
  await unduh(wb,'Template_Peserta_Ekstra.xlsx');
 }
@@ -258,7 +285,7 @@ async function imporPesertaExcel(){
  if(ws.getCell('B1').text.trim()!=='Tempat Lahir')throw new Error('Gunakan template peserta yang baru.');
  ws.eachRow((row,n)=>{
   if(n===1)return;
-  const teks=i=>row.getCell(i).text.trim(),nm=teks(1),jk=teks(4).toUpperCase(),kls=teks(6),sel=row.getCell(3);
+  const teks=i=>row.getCell(i).text.trim(),nm=teks(1),jk=teks(4).toUpperCase(),kls=teks(6),kel=teks(7).toUpperCase(),sel=row.getCell(3);
   if(!nm&&!kls)return;
   let t='';
   if(sel.value instanceof Date)t=sel.value.toISOString().slice(0,10);
@@ -266,8 +293,8 @@ async function imporPesertaExcel(){
    if(m)t=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
    const c=new Date(t+'T00:00:00Z');
    if(!t||isNaN(c)||c.toISOString().slice(0,10)!==t)throw new Error('Baris '+n+': tanggal lahir harus dd-mm-yyyy.')}
-  if(!nm||!kls||!['','L','P'].includes(jk))throw new Error('Baris '+n+': isi nama dan kelas, jenis kelamin L atau P.');
-  daftar.push({Nama:nm,TmpLahir:teks(2),Lahir:t,JK:jk,Alamat:teks(5),Kelas:kls})});
+  if(!nm||!kls||!['','L','P'].includes(jk)||!['','A','B'].includes(kel))throw new Error('Baris '+n+': isi nama dan kelas, jenis kelamin L atau P, kelompok A atau B.');
+  daftar.push({Nama:nm,TmpLahir:teks(2),Lahir:t,JK:jk,Alamat:teks(5),Kelas:kls,Kelompok:kel})});
  $('sm').textContent='Mengimpor '+daftar.length+' peserta, mohon tunggu...';
  D=await panggil('imporPeserta',token,$('se').value,daftar);tampil('Peserta');
  $('sm').textContent=daftar.length+' peserta berhasil diimpor.';
@@ -284,7 +311,7 @@ function cetakPeserta(){
  const{list,judul,kiri,kanan}=dataPeserta(),w=window.open('','_blank');
  if(!w)throw new Error('Izinkan pop-up di browser, lalu klik Cetak lagi.');
  const blok=b=>b.map((t,i)=>i===5?`<b>${esc(t)}</b>`:esc(t)).join('<br>');
- w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Data Peserta</title><style>@page{size:portrait;margin:15mm}@media print{body{width:auto!important}}body{font:10.5pt "Times New Roman",serif;margin:0;width:180mm}.satu{display:flow-root}h3{text-align:center;margin:0 0 14px}table{width:100%;border-collapse:collapse;table-layout:fixed}.data td,.data th{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word}.c{text-align:center}.sah{margin-top:28px;break-inside:avoid}.sah td{vertical-align:top}</style></head><body><div class="satu"><h3>${judul.map(esc).join('<br>')}</h3><table class="data"><tr><th style="width:6%">No</th><th style="width:23%">Nama Siswa</th><th style="width:23%">Tempat, Tanggal Lahir</th><th style="width:6%">L/P</th><th>Alamat</th><th style="width:9%">Kelas</th></tr>${list.map((x,i)=>`<tr><td class="c">${i+1}</td><td>${esc(x.Nama)}</td><td>${esc(ttl(x))}</td><td class="c">${esc(x.JK)}</td><td>${esc(x.Alamat)}</td><td class="c">${esc(x.Kelas)}</td></tr>`).join('')}</table><table class="sah"><tr><td style="width:6%"></td><td style="width:52%">${blok(kiri)}</td><td style="width:10%"></td><td style="width:32%">${blok(kanan)}</td></tr></table></div></body></html>`);
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Data Peserta</title><style>@page{size:portrait;margin:0}@media print{body{width:auto!important}}body{font:10.5pt "Times New Roman",serif;margin:0;width:210mm}.satu{display:flow-root;padding:15mm;box-sizing:border-box}h3{text-align:center;margin:0 0 14px}table{width:100%;border-collapse:collapse;table-layout:fixed}.data td,.data th{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word}.c{text-align:center}.sah{margin-top:28px;break-inside:avoid}.sah td{vertical-align:top}</style></head><body><div class="satu"><div class="isi"><h3>${judul.map(esc).join('<br>')}</h3><table class="data"><tr><th style="width:6%">No</th><th style="width:23%">Nama Siswa</th><th style="width:23%">Tempat, Tanggal Lahir</th><th style="width:6%">L/P</th><th>Alamat</th><th style="width:9%">Kelas</th></tr>${list.map((x,i)=>`<tr><td class="c">${i+1}</td><td>${esc(x.Nama)}</td><td>${esc(ttl(x))}</td><td class="c">${esc(x.JK)}</td><td>${esc(x.Alamat)}</td><td class="c">${esc(x.Kelas)}</td></tr>`).join('')}</table><table class="sah"><tr><td style="width:6%"></td><td style="width:52%">${blok(kiri)}</td><td style="width:10%"></td><td style="width:32%">${blok(kanan)}</td></tr></table></div></div></body></html>`);
  w.document.close();w.focus();setTimeout(()=>{pas(w,262);w.print()},300);
 }
 async function excelPeserta(){
@@ -305,14 +332,14 @@ async function cetak(){
  const w=window.open('','_blank');
  if(!w){$('cetak').textContent='Izinkan pop-up, lalu klik lagi';return}
  await fotoSiap;
- w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cetak Jurnal</title><style>@page{size:landscape;margin:12mm}@media print{body{width:auto!important}}body{font-family:"Times New Roman",serif;font-size:10.5pt;margin:0;width:273mm}.satu{display:flow-root;break-inside:avoid}.satu+.satu{break-before:page}h3{margin:0 0 10px}table{width:100%;border-collapse:collapse}#tb{table-layout:fixed}td,th{border:1px solid #000;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:break-word}tr{break-inside:avoid}.ttd{display:flex;justify-content:space-around;width:70%;margin:18px auto 0;text-align:center;break-inside:avoid}.lembar{break-before:page;text-align:center}.hal{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;break-inside:avoid}.hal+.hal{break-before:page}.hal h3{width:100%;margin:0 0 4mm}.foto{width:31%;height:72mm;object-fit:contain;margin:2mm 1%}</style></head><body>'+$('lap').innerHTML+'</body></html>');
+ w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cetak Jurnal</title><style>@page{size:landscape;margin:0}@media print{body{width:auto!important}}body{font-family:"Times New Roman",serif;font-size:10.5pt;margin:0;width:297mm}.satu{display:flow-root;break-inside:avoid;padding:12mm;box-sizing:border-box}.satu+.satu{break-before:page}h3{margin:0 0 10px}table{width:100%;border-collapse:collapse}#tb{table-layout:fixed}td,th{border:1px solid #000;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:break-word}tr{break-inside:avoid}.ttd{display:flex;justify-content:space-around;width:70%;margin:18px auto 0;text-align:center;break-inside:avoid}.lembar{break-before:page;text-align:center}.hal{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;break-inside:avoid}.hal+.hal{break-before:page}.hal h3{width:100%;margin:0 0 4mm}.foto{width:31%;height:72mm;object-fit:contain;margin:2mm 1%}</style></head><body>'+$('lap').innerHTML+'</body></html>');
  w.document.close();
  const L=w.document.querySelector('.lembar'),f=[...L.querySelectorAll('img')],judul=L.querySelector('h3');
- const atas=w.document.createElement('div');atas.className='satu';
- while(w.document.body.firstChild!==L)atas.append(w.document.body.firstChild);
+ const atas=w.document.createElement('div'),dalam=w.document.createElement('div');atas.className='satu';dalam.className='isi';
+ while(w.document.body.firstChild!==L)dalam.append(w.document.body.firstChild);atas.append(dalam);
  w.document.body.prepend(atas);
- if(f.length){L.textContent='';for(let i=0;i<f.length;i+=10){const g=f.slice(i,i+10),n=g.length,kolom=n<=4?2:n<=6?3:n<=8?4:5,h=w.document.createElement('div');h.className='hal satu';
-  g.forEach(x=>{x.style.width=(100/kolom-2)+'%';x.style.height='74mm'});h.append(judul.cloneNode(true),...g);L.append(h)}}
+ if(f.length){L.textContent='';for(let i=0;i<f.length;i+=10){const g=f.slice(i,i+10),n=g.length,kolom=n<=4?2:n<=6?3:n<=8?4:5,h=w.document.createElement('div'),d2=w.document.createElement('div');h.className='satu';d2.className='isi hal';
+  g.forEach(x=>{x.style.width=(100/kolom-2)+'%';x.style.height='74mm'});d2.append(judul.cloneNode(true),...g);h.append(d2);L.append(h)}}else L.remove();
  Promise.all([...w.document.images].map(i=>i.complete?1:new Promise(ok=>i.onload=i.onerror=ok))).then(()=>{pas(w,180);w.focus();w.print()});
 }
 async function excel(){
@@ -328,6 +355,7 @@ async function excel(){
   const ws=wb.addWorksheet('Jurnal',{pageSetup:hal});
   ws.columns=[11,18,34,8,44,28].map(width=>({width}));
   ['JURNAL KEGIATAN EKSTRAKURIKULER '+nama(id).toUpperCase(),st.Nama,'Tahun Ajaran '+st.Tahun].forEach((t,i)=>tulis(ws,`A${i+1}:F${i+1}`,t,{bold:true,size:14}));
+  tulis(ws,'A4:C4','Bulan : '+bulan,{bold:true});ws.getCell('A4').alignment={horizontal:'left',vertical:'middle'};
   const garis={style:'thin'};
   [...$('tb').rows].forEach((tr,i)=>[...tr.cells].forEach((td,k)=>{
    const c=ws.getCell(5+i,1+k);c.value=td.textContent;c.font={...huruf,bold:i===0};
@@ -356,7 +384,7 @@ async function excel(){
 function laporan(){
  $('isi').innerHTML=`<div class="kartu np"><select id="le">${D.Ekstrakurikuler.map(e=>`<option value="${esc(e.ID)}">${esc(e.Nama)}</option>`).join('')}</select><input type="month" id="lb" value="${new Date().toISOString().slice(0,7)}"><label>Hari/Tanggal TTD Pembina<input type="date" id="lt" value="${new Date().toLocaleDateString('sv')}"></label><button id="cetak">Cetak / PDF</button> <button id="xl">Unduh Excel</button></div><div class="kartu" id="lap"></div>`;
  const buat=()=>{const s=D.Identitas[0],id=$('le').value,p=D.Pembina.find(x=>x.ID_Ekstra===id)||{},j=D.Jurnal.filter(x=>x.ID_Ekstra===id&&x.Tanggal.startsWith($('lb').value)).sort((a,b)=>a.Tanggal.localeCompare(b.Tanggal));
-  $('lap').innerHTML=`<center><h3>JURNAL KEGIATAN EKSTRAKURIKULER ${esc(nama(id).toUpperCase())}<br>${esc(s.Nama)}<br>Tahun Ajaran ${esc(s.Tahun)}</h3></center><table id="tb"><tr><th style="width:8%">Pertemuan Ke</th><th style="width:14%">Tanggal</th><th style="width:24%">Kegiatan</th><th style="width:6%">Hadir</th><th style="width:30%">Rincian</th><th style="width:18%">Kendala</th></tr>${j.map((x,i)=>`<tr>${['Pertemuan','Tanggal','Kegiatan','Hadir','Rincian','Kendala'].map(k=>`<td>${esc(k==='Tanggal'?hari(x[k]):x[k])}</td>`).join('')}</tr>`).join('')}</table><div class="ttd"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><b>${esc(s.Kepsek||'....................')}</b><br>NIP. ${esc(s.NIP)}</div><div>${tgl($('lt').value)||'..............'}<br>Pembina<br><br><br><br><b>${esc(p.Nama||'....................')}</b><br>NIP. ${esc(p.NIP)}</div></div><div class="lembar"><h3 style="text-align:center">Dokumentasi Ekstra ${esc(nama(id))}<br>Bulan ${new Date($('lb').value+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</h3>${j.flatMap(x=>[x.Foto1,x.Foto2]).filter(Boolean).map(u=>`<img class="foto" data-id="${esc(u.split('/d/')[1])}" alt="Memuat foto...">`).join('')}</div>`;
+  $('lap').innerHTML=`<center><h3>JURNAL KEGIATAN EKSTRAKURIKULER ${esc(nama(id).toUpperCase())}<br>${esc(s.Nama)}<br>Tahun Ajaran ${esc(s.Tahun)}</h3></center><div style="font-weight:bold;margin:6px 0">Bulan : ${new Date($('lb').value+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</div><table id="tb"><tr><th style="width:8%">Pertemuan Ke</th><th style="width:14%">Tanggal</th><th style="width:24%">Kegiatan</th><th style="width:6%">Hadir</th><th style="width:30%">Rincian</th><th style="width:18%">Kendala</th></tr>${j.map((x,i)=>`<tr>${['Pertemuan','Tanggal','Kegiatan','Hadir','Rincian','Kendala'].map(k=>`<td>${esc(k==='Tanggal'?hari(x[k]):x[k])}</td>`).join('')}</tr>`).join('')}</table><div class="ttd"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><b>${esc(s.Kepsek||'....................')}</b><br>NIP. ${esc(s.NIP)}</div><div>${tgl($('lt').value)||'..............'}<br>Pembina<br><br><br><br><b>${esc(p.Nama||'....................')}</b><br>NIP. ${esc(p.NIP)}</div></div><div class="lembar"><h3 style="text-align:center">Dokumentasi Ekstra ${esc(nama(id))}<br>Bulan ${new Date($('lb').value+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</h3>${j.flatMap(x=>[x.Foto1,x.Foto2]).filter(Boolean).map(u=>`<img class="foto" data-id="${esc(u.split('/d/')[1])}" alt="Memuat foto...">`).join('')}</div>`;
   fotoSiap=Promise.all([...$('lap').querySelectorAll('img[data-id]')].map(async i=>{
    try{i.src=await panggil('ambilFoto',token,i.dataset.id);i.alt='Foto kegiatan'}catch(x){i.alt='Foto gagal dimuat: '+x.message}}))};
  $('le').onchange=$('lb').onchange=$('lt').onchange=buat;$('cetak').onclick=cetak;
