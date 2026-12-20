@@ -107,14 +107,17 @@ function form(n,r){
   let h;
   if(k==='ID_Ekstra')h=`<select name="${k}">${[...(n==='Pembina'?[{ID:'ALL',Nama:'Semua (Admin)'}]:[]),...D.Ekstrakurikuler].map(e=>`<option value="${esc(e.ID)}" ${e.ID===r[k]?'selected':''}>${esc(e.Nama)}</option>`).join('')}</select>`;
   else if(k==='JK'||k==='Kelompok')h=`<select name="${k}">${(k==='JK'?['','L','P']:['','A','B']).map(v=>`<option ${v===(r[k]||'')?'selected':''}>${v}</option>`).join('')}</select>`;
-  else if(k.startsWith('Foto'))h=(r[k]?`<div><img class="foto" data-fid="${esc(r[k].split('/d/')[1])}" alt="Memuat foto..."><br><label><input type="checkbox" name="${k}_hapus" style="width:auto;min-height:0"> Hapus foto ini</label></div>`:'')+`<input name="${k}" type="file" accept="image/*">`;
+  else if(k.startsWith('Foto'))h=(r[k]?`<div><img class="foto" data-fid="${esc(r[k].split('/d/')[1])}" alt="Memuat foto..."><br><label><input type="checkbox" name="${k}_hapus" style="width:auto;min-height:0"> Hapus foto ini</label></div>`:'')+`<input name="${k}" type="file" accept="image/*"><button type="button" data-kam="${k}">Ambil dari Kamera</button><img id="pv_${k}" class="foto" hidden alt="Foto dari kamera">`;
   else{const t=k.startsWith('Foto')?'file':k==='Tanggal'||k==='Lahir'?'date':k==='Password'?'password':/Hadir|Pertemuan/.test(k)?'number':'text';
    h=`<input name="${k}" type="${t}" ${t==='file'?'accept="image/*"':`value="${esc(r[k])}"`} ${k==='Waktu'?'placeholder="12.00-13.30"':''} ${/^(Nama|Username|Tanggal|Kegiatan|Pertemuan)$/.test(k)?'required':''}>`}
   return `<label>${label(k)}${h}</label>`}).join('')}<button>Simpan</button> <button type="button" id="batal">Batal</button><p id="info" role="alert"></p></form>`;
  $('batal').onclick=()=>tampil(menu);
  $('isi').querySelectorAll('img[data-fid]').forEach(async i=>{try{i.src=await panggil('ambilFoto',token,i.dataset.fid);i.alt='Foto'}catch(x){i.alt='Foto gagal dimuat'}});
+ kameraHasil={};
+ $('isi').querySelectorAll('[data-kam]').forEach(b=>b.onclick=async()=>{const k=b.dataset.kam;b.disabled=true;try{const h=await bukaKamera();if(h){kameraHasil[k]=h;const pv=$('pv_'+k);pv.src=h;pv.hidden=false;$('f').elements[k].value=''}}catch(x){$('info').textContent=x.message}b.disabled=false});
+ $('isi').querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>{delete kameraHasil[i.name];const pv=$('pv_'+i.name);if(pv)pv.hidden=true});
  $('f').onsubmit=async e=>{e.preventDefault();const f=e.target,o={ID:r.ID||''},tb=f.querySelector('button');tb.disabled=true;$('info').textContent='Menyimpan...';
-  try{for(const k of ISIAN[n]){const el=f.elements[k];o[k]=el.type==='file'?(el.files[0]?await kecilkan(el.files[0]):(f.elements[k+'_hapus']&&f.elements[k+'_hapus'].checked?'HAPUS':'')):el.value}
+  try{for(const k of ISIAN[n]){const el=f.elements[k];o[k]=el.type==='file'?(kameraHasil[k]||(el.files[0]?await kecilkan(el.files[0]):(f.elements[k+'_hapus']&&f.elements[k+'_hapus'].checked?'HAPUS':''))):el.value}
    D=await panggil('simpan',token,n,o);tampil(menu)}catch(x){$('info').textContent=x.message;tb.disabled=false}}}
 const tgl=t=>t?new Date(t+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
 function absensi(){
@@ -332,6 +335,103 @@ async function excelPeserta(){
  const r=7+list.length;
  kiri.forEach((t,i)=>{tulis(`B${r+i}:D${r+i}`,t,{bold:i===5});tulis(`E${r+i}:F${r+i}`,kanan[i],{bold:i===5})});
  await unduh(wb,'Peserta_'+ex.replace(/\W+/g,'_')+'.xlsx');
+}
+let kameraHasil={};
+const pecahTile=(lat,lon,z)=>{const n=2**z,r=lat*Math.PI/180;return{x:(lon+180)/360*n*256,y:(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n*256}};
+const muatGambar=src=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=no;i.src=src});
+async function ambilPeta(lat,lon){
+ const z=17,p=pecahTile(lat,lon,z),x0=Math.floor(p.x/256),y0=Math.floor(p.y/256);
+ const sumber=[(x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,(x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`];
+ for(const url of sumber){
+  try{
+   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+   const dd=[-1,0,1],tile=await Promise.all(dd.flatMap(dy=>dd.map(async dx=>({dx,dy,img:await muatGambar(url(x0+dx,y0+dy))}))));
+   tile.forEach(t=>g.drawImage(t.img,(x0+t.dx)*256-p.x+128,(y0+t.dy)*256-p.y+128));
+   g.fillStyle='#d32f6f';g.beginPath();g.arc(128,108,15,0,7);g.fill();g.beginPath();g.moveTo(116,117);g.lineTo(128,142);g.lineTo(140,117);g.fill();
+   g.fillStyle='#fff';g.beginPath();g.arc(128,108,6,0,7);g.fill();
+   return c;
+  }catch(e){}
+ }
+ return null;
+}
+async function ambilAlamat(lat,lon){
+ const k=new AbortController(),t=setTimeout(()=>k.abort(),7000);
+ try{
+  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=id&zoom=18&lat=${lat}&lon=${lon}`,{signal:k.signal});
+  const j=await r.json(),a=j.address||{};
+  return{judul:[a.suburb||a.village||a.neighbourhood,a.city_district||a.county,a.state].filter(Boolean).join(', ')||'Lokasi',lengkap:j.display_name||''};
+ }catch(e){return null}finally{clearTimeout(t)}
+}
+const bungkus=(g,t,lebar)=>{const b=[];let a='';String(t||'').split(/\s+/).filter(Boolean).forEach(x=>{const c=a?a+' '+x:x;if(g.measureText(c).width>lebar&&a){b.push(a);a=x}else a=c});if(a)b.push(a);return b};
+function gambarFoto(v,pos,peta,alamat){
+ const sk=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*sk),H=Math.round(v.videoHeight*sk);
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ g.drawImage(v,0,0,W,H);
+ const f1=Math.max(16,W*0.026),f2=Math.max(12,W*0.018),f3=f2*0.75,pad=f2*0.8,peS=peta?Math.max(90,W*0.17):0;
+ const d=new Date(),of=-d.getTimezoneOffset(),p2=n=>String(n).padStart(2,'0');
+ const waktu=`${d.toLocaleDateString('id-ID',{weekday:'long'})}, ${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true})} GMT ${of>=0?'+':'-'}${p2(Math.floor(Math.abs(of)/60))}:${p2(Math.abs(of)%60)}`;
+ const x0=pad+(peS?peS+pad:0),lebar=W-x0-pad;
+ g.font=`bold ${f1}px sans-serif`;
+ const judul=bungkus(g,alamat?alamat.judul:(pos?'Lokasi':'Lokasi tidak tersedia'),lebar)[0]||'';
+ g.font=`${f2}px sans-serif`;
+ const baris=[...bungkus(g,alamat?alamat.lengkap:'',lebar).slice(0,3),...(pos?[`Lat ${pos.lat.toFixed(6)}° Long ${pos.lon.toFixed(6)}°`]:[]),waktu];
+ const tinggiTeks=f1*1.35+baris.length*f2*1.3+((peta||alamat)?f3*1.3:0);
+ const ph=Math.max(peS,tinggiTeks)+pad*2,y0=H-ph;
+ g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,y0,W,ph);
+ if(peta){g.drawImage(peta,pad,y0+pad,peS,peS);g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(pad,y0+pad,peS,peS)}
+ g.fillStyle='#fff';g.textBaseline='top';let y=y0+pad;
+ g.font=`bold ${f1}px sans-serif`;g.fillText(judul,x0,y);y+=f1*1.35;
+ g.font=`${f2}px sans-serif`;baris.forEach(t=>{g.fillText(t,x0,y);y+=f2*1.3});
+ if(peta||alamat){g.font=`${f3}px sans-serif`;g.fillStyle='#d0d0d0';g.fillText('Peta: Esri/OpenStreetMap | Alamat: OpenStreetMap',x0,y)}
+ return c.toDataURL('image/jpeg',0.85);
+}
+function bukaKamera(){
+ return new Promise(selesai=>{
+  const m=document.createElement('div');
+  m.style.cssText='position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;color:#fff';
+  m.innerHTML='<div id="km_i" role="status" style="padding:8px 12px;font-size:13px;background:#0b1d31">Menyalakan kamera dan mencari lokasi...</div><video id="km_v" playsinline autoplay muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div style="display:flex;gap:8px;justify-content:center;padding:12px;background:#0b1d31"><button type="button" id="km_g">Ganti Kamera</button><button type="button" id="km_a" style="background:#d97706">Ambil Foto</button><button type="button" id="km_t">Tutup</button></div>';
+  document.body.append(m);
+  const v=m.querySelector('#km_v'),info=m.querySelector('#km_i'),tbA=m.querySelector('#km_a');
+  let strim,perangkat=[],idx=0,hadap='environment',pos=null,peta=null,alamat=null,pantau=null;
+  const berhenti=()=>{strim&&strim.getTracks().forEach(t=>t.stop())};
+  const mulai=async()=>{
+   berhenti();
+   const video=perangkat.length>1?{deviceId:{exact:perangkat[idx].deviceId}}:{facingMode:hadap};
+   strim=await navigator.mediaDevices.getUserMedia({video:{...video,width:{ideal:1920},height:{ideal:1080}},audio:false});
+   v.srcObject=strim;
+   v.style.transform=strim.getVideoTracks()[0].getSettings().facingMode==='user'?'scaleX(-1)':'none';
+  };
+  const tutup=h=>{pantau!==null&&navigator.geolocation.clearWatch(pantau);berhenti();m.remove();selesai(h||null)};
+  const jarak=(a,b)=>Math.hypot((a.lat-b.lat)*111000,(a.lon-b.lon)*111000*Math.cos(a.lat*Math.PI/180));
+  const cari=async t=>{const[pt,al]=await Promise.all([ambilPeta(t.lat,t.lon),ambilAlamat(t.lat,t.lon)]);if(pos===t){peta=pt;alamat=al;tampilInfo()}};
+  const tampilInfo=()=>{if(pos)info.textContent=`Lokasi: ${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)} (±${Math.round(pos.akurasi)} m)${alamat?' - '+alamat.judul:''}`};
+  (async()=>{
+   try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Browser tidak mendukung kamera. Gunakan Chrome atau Safari terbaru.');
+    await mulai();
+    perangkat=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    const b=perangkat.findIndex(d=>/back|belakang|rear|environment/i.test(d.label));
+    if(b>=0&&perangkat.length>1){idx=b;await mulai()}
+   }catch(x){info.textContent='Kamera gagal dibuka: '+x.message+' (izinkan akses kamera di browser)'}
+  })();
+  if(navigator.geolocation)pantau=navigator.geolocation.watchPosition(p=>{
+   const baru={lat:p.coords.latitude,lon:p.coords.longitude,akurasi:p.coords.accuracy},pindah=!pos||jarak(pos,baru)>25;
+   if(pindah){pos=baru;peta=alamat=null;cari(baru)}else pos={...pos,akurasi:baru.akurasi};
+   tampilInfo();
+  },e=>{info.textContent='Lokasi belum didapat: '+e.message+' (izinkan akses lokasi di browser)'},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+  else info.textContent='Browser tidak mendukung lokasi.';
+  m.querySelector('#km_g').onclick=async()=>{try{if(perangkat.length>1)idx=(idx+1)%perangkat.length;else hadap=hadap==='user'?'environment':'user';await mulai()}catch(x){info.textContent='Gagal ganti kamera: '+x.message}};
+  m.querySelector('#km_t').onclick=()=>tutup(null);
+  tbA.onclick=async()=>{
+   if(!v.videoWidth)return;
+   if(!pos&&!confirm('Lokasi belum didapat. Ambil foto tanpa lokasi?'))return;
+   tbA.disabled=true;tbA.textContent='Memproses...';
+   try{
+    if(pos&&!peta&&!alamat){const[pt,al]=await Promise.all([ambilPeta(pos.lat,pos.lon),ambilAlamat(pos.lat,pos.lon)]);peta=pt;alamat=al}
+    tutup(gambarFoto(v,pos,peta,alamat));
+   }catch(x){info.textContent=x.message;tbA.disabled=false;tbA.textContent='Ambil Foto'}
+  };
+ });
 }
 let fotoSiap;
 async function cetak(){
